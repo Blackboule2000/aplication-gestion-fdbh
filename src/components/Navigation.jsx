@@ -1,60 +1,32 @@
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 
-const styles = {
-  nav: {
-    backgroundColor: '#1e40af',
-    color: '#fff',
-    padding: '0 1rem',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-    position: 'sticky',
-    top: 0,
-    zIndex: 100,
-  },
-  inner: {
-    maxWidth: '768px',
-    margin: '0 auto',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '1rem',
-    height: '56px',
-  },
-  brand: {
-    fontWeight: '700',
-    fontSize: '1.1rem',
-    flex: 1,
-    letterSpacing: '0.5px',
-  },
-  link: {
-    color: 'rgba(255,255,255,0.8)',
-    padding: '0.4rem 0.7rem',
-    borderRadius: '6px',
-    fontSize: '0.9rem',
-    transition: 'background 0.15s',
-  },
-  activeLink: {
-    color: '#fff',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-}
+const LINKS = [
+  { to: '/', label: 'Tableau de bord', end: true },
+  { to: '/benevoles', label: 'Bénévoles' },
+  { to: '/stock', label: 'Stock' },
+  { to: '/budget', label: 'Budget', roles: ['admin', 'pole'] },
+  { to: '/artistes', label: 'Artistes' },
+]
 
 export default function Navigation() {
+  const { user, logout, roleLabel, can } = useAuth()
+  if (!user) return null
+
   return (
-    <nav style={styles.nav}>
-      <div style={styles.inner}>
-        <span style={styles.brand}>FDBH</span>
-        <NavLink
-          to="/"
-          end
-          style={({ isActive }) => ({ ...styles.link, ...(isActive ? styles.activeLink : {}) })}
-        >
-          Accueil
-        </NavLink>
-        <NavLink
-          to="/adherents"
-          style={({ isActive }) => ({ ...styles.link, ...(isActive ? styles.activeLink : {}) })}
-        >
-          Adhérents
-        </NavLink>
+    <nav className="nav">
+      <div className="nav-inner">
+        <span className="nav-brand">FDBH 2026<small>25 & 26 juillet · Gremevilliers</small></span>
+        {LINKS.filter(l => can(l.roles)).map(l => (
+          <NavLink key={l.to} to={l.to} end={l.end}
+            className={({ isActive }) => isActive ? 'active' : ''}>
+            {l.label}
+          </NavLink>
+        ))}
+        <div className="nav-user">
+          <span>{user.name} <span className="badge badge-green">{roleLabel}</span></span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={logout}>Déconnexion</button>
+        </div>
       </div>
     </nav>
   )

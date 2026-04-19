@@ -1,85 +1,98 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getAdherents } from '../utils/storage'
-
-const s = {
-  title: { fontSize: '1.4rem', fontWeight: '700', margin: '1rem 0', color: '#1e3a8a' },
-  grid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: '12px',
-    padding: '1.2rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-    textAlign: 'center',
-  },
-  cardNum: { fontSize: '2rem', fontWeight: '800', color: '#1e40af' },
-  cardLabel: { fontSize: '0.85rem', color: '#6b7280', marginTop: '0.25rem' },
-  section: { backgroundColor: '#fff', borderRadius: '12px', padding: '1rem', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', marginBottom: '1rem' },
-  sectionTitle: { fontWeight: '600', marginBottom: '0.75rem', color: '#374151' },
-  btn: {
-    display: 'block',
-    width: '100%',
-    padding: '0.85rem',
-    backgroundColor: '#1e40af',
-    color: '#fff',
-    borderRadius: '10px',
-    fontSize: '1rem',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: '1rem',
-  },
-  row: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderBottom: '1px solid #f3f4f6' },
-  name: { fontWeight: '500' },
-  date: { fontSize: '0.8rem', color: '#9ca3af' },
-  empty: { color: '#9ca3af', fontSize: '0.9rem', textAlign: 'center', padding: '1rem 0' },
-}
+import { useStore } from '../utils/storage'
+import {
+  SEED_VOLUNTEERS, SEED_ASSIGNMENTS, SEED_STOCK, SEED_BUDGET, SEED_ARTISTS,
+  ZONES, SLOTS, FESTIVAL,
+} from '../data/seed'
+import { euros, sum, pct } from '../utils/format'
+import { useAuth } from '../auth/AuthContext'
 
 export default function Dashboard() {
-  const [adherents, setAdherents] = useState([])
+  const { user } = useAuth()
+  const [volunteers] = useStore('volunteers', SEED_VOLUNTEERS)
+  const [assignments] = useStore('assignments', SEED_ASSIGNMENTS)
+  const [stock] = useStore('stock', SEED_STOCK)
+  const [budget] = useStore('budget', SEED_BUDGET)
+  const [artists] = useStore('artists', SEED_ARTISTS)
 
-  useEffect(() => {
-    setAdherents(getAdherents())
-  }, [])
+  const totalSlots = ZONES.length * SLOTS.length
+  const filled = assignments.filter(a => a.volunteerIds.length >= 2).length
+  const criticalStock = stock.filter(i => i.qty <= i.threshold)
 
-  const actifs = adherents.filter(a => a.statut === 'actif').length
-  const recents = [...adherents]
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    .slice(0, 5)
+  const depActual = sum(budget.filter(r => r.type === 'depense'), 'actual')
+  const recActual = sum(budget.filter(r => r.type === 'recette'), 'actual')
+  const solde = recActual - depActual
+  const envelopeUsed = pct(depActual, FESTIVAL.budgetTotal)
+
+  const headliner = artists.find(a => a.headliner)
 
   return (
-    <div>
-      <h1 style={s.title}>Tableau de bord</h1>
-
-      <div style={s.grid}>
-        <div style={s.card}>
-          <div style={s.cardNum}>{adherents.length}</div>
-          <div style={s.cardLabel}>Total adhérents</div>
-        </div>
-        <div style={s.card}>
-          <div style={{ ...s.cardNum, color: '#16a34a' }}>{actifs}</div>
-          <div style={s.cardLabel}>Actifs</div>
-        </div>
+    <div className="stack">
+      <div>
+        <h1>Bienvenue, <span className="green">{user?.name}</span></h1>
+        <p className="subtitle">{FESTIVAL.name} — {FESTIVAL.place} · {FESTIVAL.dates.join(' & ')}</p>
       </div>
 
-      <div style={s.section}>
-        <div style={s.sectionTitle}>Derniers adhérents inscrits</div>
-        {recents.length === 0 ? (
-          <div style={s.empty}>Aucun adhérent enregistré</div>
-        ) : (
-          recents.map(a => (
-            <Link to={`/adherents/${a.id}`} key={a.id} style={{ textDecoration: 'none', color: 'inherit' }}>
-              <div style={s.row}>
-                <span style={s.name}>{a.prenom} {a.nom}</span>
-                <span style={s.date}>{new Date(a.createdAt).toLocaleDateString('fr-FR')}</span>
-              </div>
-            </Link>
-          ))
-        )}
+      {headliner && (
+        <Link to={`/artistes/${headliner.id}`} className="spotlight" style={{ display: 'block' }}>
+          <h2 style={{ color: 'var(--green)', fontSize: '1.6rem' }}>{headliner.name}</h2>
+          <p className="muted">{headliner.genre} · {headliner.stage}</p>
+          <div className="row mt-sm">
+            <span className="badge badge-green">Set : {headliner.setDay} · {headliner.setStart}–{headliner.setEnd}</span>
+            <span className="badge">Balances : {headliner.balanceStart}</span>
+          </div>
+        </Link>
+      )}
+
+      <div className="grid grid-4">
+        <Link to="/benevoles" className="card kpi">
+          <span className="kpi-label">Bénévoles</span>
+          <span className="kpi-value">{volunteers.length}</span>
+          <span className="kpi-sub">{filled}/{totalSlots} créneaux complets</span>
+        </Link>
+        <Link to="/stock" className="card kpi">
+          <span className="kpi-label">Stock</span>
+          <span className="kpi-value">{stock.length}</span>
+          <span className={`kpi-sub ${criticalStock.length > 0 ? 'amber' : ''}`}>
+            {criticalStock.length} alerte{criticalStock.length > 1 ? 's' : ''}
+          </span>
+        </Link>
+        <Link to="/budget" className="card kpi">
+          <span className="kpi-label">Budget — solde</span>
+          <span className={`kpi-value ${solde >= 0 ? 'green' : 'red'}`}>{euros(solde)}</span>
+          <span className="kpi-sub">enveloppe : {envelopeUsed}% consommée</span>
+        </Link>
+        <Link to="/artistes" className="card kpi">
+          <span className="kpi-label">Artistes</span>
+          <span className="kpi-value">{artists.length}</span>
+          <span className="kpi-sub">{artists.filter(a => a.status === 'valide').length} Code Vert</span>
+        </Link>
       </div>
 
-      <Link to="/adherents/nouveau" style={s.btn}>
-        + Nouvel adhérent
-      </Link>
+      {criticalStock.length > 0 && (
+        <div className="card">
+          <h2>⚠ Alertes stock</h2>
+          {criticalStock.slice(0, 4).map(i => (
+            <div key={i.id} className={`alert ${i.qty === 0 ? 'alert-red' : 'alert-amber'}`}>
+              <strong>{i.name}</strong>
+              <span>— {i.qty} {i.unit} (seuil {i.threshold})</span>
+            </div>
+          ))}
+          {criticalStock.length > 4 && (
+            <Link to="/stock" className="btn btn-sm mt">Voir toutes les alertes →</Link>
+          )}
+        </div>
+      )}
+
+      <div className="card">
+        <h2>Accès rapides</h2>
+        <div className="row mt-sm">
+          <Link to="/benevoles" className="btn">Planning bénévoles</Link>
+          <Link to="/stock" className="btn">Inventaire</Link>
+          <Link to="/budget" className="btn">Budget</Link>
+          <Link to="/artistes" className="btn">Feuilles de route</Link>
+        </div>
+      </div>
     </div>
   )
 }
